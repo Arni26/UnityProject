@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GState { Title, Intro, Play, Dead, Word, Safe, Map, Win }
+public enum GState { Title, Intro, Play, Dead, Word, Safe, Map, Win, Inventory }
 
 public class PState
 {
@@ -15,7 +15,7 @@ public class PState
     public bool[] known = new bool[4];
 }
 
-public class Game : MonoBehaviour
+public partial class Game : MonoBehaviour
 {
     public static Game I;
     public const int LWall = 8;
@@ -1014,6 +1014,13 @@ public class Game : MonoBehaviour
             case GState.Map:
                 if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.M) || Input.GetKeyDown(KeyCode.Escape))
                 { Sfx.PlayClick(); state = GState.Play; }
+                else if (Input.GetKeyDown(KeyCode.I)) { Sfx.PlayClick(); state = GState.Inventory; }
+                break;
+
+            case GState.Inventory:
+                if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.Escape))
+                { Sfx.PlayClick(); state = GState.Play; }
+                else if (Input.GetKeyDown(KeyCode.M)) { Sfx.PlayClick(); state = GState.Map; }
                 break;
 
             case GState.Win:
@@ -1022,6 +1029,7 @@ public class Game : MonoBehaviour
 
             case GState.Play:
                 if (Input.GetKeyDown(KeyCode.Tab) || Input.GetKeyDown(KeyCode.M)) { Sfx.PlayClick(); state = GState.Map; break; }
+                if (Input.GetKeyDown(KeyCode.I)) { Sfx.PlayClick(); state = GState.Inventory; break; }
                 flowT -= Time.deltaTime;
                 if (flowT <= 0f) { flowT = 0.25f; RecomputeFlow(); }
 
@@ -1069,8 +1077,7 @@ public class Game : MonoBehaviour
             }
         vign.Apply();
 
-        try { osFont = Font.CreateDynamicFontFromOSFont(new[] { "Consolas", "Courier New", "Segoe UI", "Arial" }, 18); }
-        catch { osFont = null; }
+        osFont = PickOSFont();
 
         sTxt = new GUIStyle(GUI.skin.label) { fontSize = 18, wordWrap = true, richText = true };
         if (osFont != null) sTxt.font = osFont;
@@ -1081,6 +1088,7 @@ public class Game : MonoBehaviour
         if (osFont != null) sBtn.font = osFont;
         sFld = new GUIStyle(GUI.skin.textField) { fontSize = 28, alignment = TextAnchor.MiddleCenter };
         if (osFont != null) sFld.font = osFont;
+        StyleGUI();
     }
 
     void Txt(Rect r, string t, GUIStyle st, Color c, TextAnchor a = TextAnchor.UpperLeft)
@@ -1156,93 +1164,19 @@ public class Game : MonoBehaviour
             return;
         }
 
-        // ---- In-game HUD ----
-        Fill(new Rect(16, 14, 264, 24), new Color(0, 0, 0, 0.7f));
-        Fill(new Rect(18, 16, 260f * Mathf.Clamp01(hp / maxHp), 20), new Color(0.82f, 0.14f, 0.14f));
-        Txt(new Rect(22, 12, 260, 26), "HP " + Mathf.CeilToInt(Mathf.Max(0f, hp)) + (armor ? "  [БРОНЯ]" : ""), sTxt, W);
-
-        string wpn = Player.WNames[cur] + (cur > 0 ? $"  [{ammo}]" : "");
-        string extra = (grenades > 0 ? $"   Гранаты: {grenades}" : "") + (heal ? $"   Аптечки: {medkits}" : "") + (dash ? "   Рывок" : "") + (hasKey ? "   [КЛЮЧ]" : "");
-        Txt(new Rect(16, 44, 650, 28), wpn + extra, sTxt, new Color(1f, 0.9f, 0.55f));
-
-        string obj = hasKey ? "КЛЮЧ У ТЕБЯ! Беги к туннелю (0 этаж, TB внизу слева)!"
-            : completed >= 7 ? "Все 7 этапов пройдены! Иди в Секьюрити (0 этаж, вверху справа)!"
-            : $"Цель ({completed}/7): {Areas.TitleOf("p" + (completed + 1))}";
-        Txt(new Rect(vw - 540, 14, 524, 56), obj, sTxt, new Color(0.65f, 1f, 0.65f), TextAnchor.UpperRight);
-        Txt(new Rect(vw * 0.5f - 280, 10, 560, 28), def.title, sTxt, new Color(0.88f, 0.88f, 0.88f), TextAnchor.UpperCenter);
-        Txt(new Rect(vw - 320, 686, 304, 24), "Tab / M — Карта КБТУ   |   F8 — Звук", sSmall, new Color(0.7f, 0.7f, 0.7f), TextAnchor.UpperRight);
-
-        // Active puzzle tracker
-        float py = 78f;
-        if (def.puzzle > 0 && ps != null && !ps.done)
-        {
-            if (def.needKeyCard)
-            {
-                string st = ps.hasCard ? "Карта найдена -> приложи к считывателю у выхода"
-                    : ps.hasLockerKey ? "Ключ найден -> открой запертый шкаф"
-                    : "Найди ключ от металлического шкафа в аудитории";
-                Txt(new Rect(16, py, 600, 26), st, sTxt, W); py += 26;
-            }
-            if (def.needFuses)
-            {
-                string extraF = def.lockerHasFuse && !ps.lockerOpened ? (ps.hasLockerKey ? " + открой шкаф ключом" : " + найди ключ от шкафа") : "";
-                Txt(new Rect(16, py, 680, 26), $"Щиток: {fusesIn}/{fuseTotal} предохр. (в руках {fusesHeld}){extraF}", sTxt, W); py += 26;
-            }
-            if (def.needWord && (!def.needFuses || fusesDone))
-            {
-                int knownCnt = 0; for (int i = 0; i < 3; i++) if (ps.known[i]) knownCnt++;
-                Txt(new Rect(16, py, 600, 26), $"Пароль КБТУ: найдено подсказок {knownCnt}/3 -> введи на терминале", sTxt, W); py += 26;
-            }
-            if (def.needSafe)
-            {
-                string cs = "";
-                for (int i = 0; i < 3; i++) cs += (ps.known[i] ? ps.safeTargets[i].ToString("D2") : "??") + " ";
-                Txt(new Rect(16, py, 500, 26), "Записки сейфа: " + cs, sTxt, W); py += 26;
-            }
-            if (def.needCrates) { Txt(new Rect(16, py, 500, 26), $"Ящики на плитах: {platesOn}/{plates.Count}", sTxt, W); py += 26; }
-            if (def.seqLen > 0) { Txt(new Rect(16, py, 500, 26), $"Кодовые рычаги: {seqProg}/{ps.seq.Length}", sTxt, W); py += 26; }
-        }
-
-        if (def.seqLen > 0 && !seqDone && Time.time < seqShowUntil)
-        {
-            float x0 = vw * 0.5f - ps.seq.Length * 32f;
-            Fill(new Rect(x0 - 12, 68, ps.seq.Length * 64 + 24, 68), new Color(0, 0, 0, 0.8f));
-            for (int i = 0; i < ps.seq.Length; i++) Fill(new Rect(x0 + i * 64 + 4, 76, 56, 52), ColorOf(ps.seq[i]));
-        }
-
-        // World door/wing labels
-        foreach (var l in labels)
-        {
-            if (Vector2.Distance(l.p, player.transform.position) > 13f) continue;
-            Vector3 sp = cam.WorldToScreenPoint(l.p);
-            if (sp.z < 0f) continue;
-            Txt(new Rect(sp.x / s - 160, (sh - sp.y) / s - 12, 320, 26), l.t, sSmall, new Color(1f, 0.95f, 0.62f), TextAnchor.MiddleCenter);
-        }
-
-        if (!string.IsNullOrEmpty(prompt) && state == GState.Play)
-            Txt(new Rect(0, 548, vw, 32), prompt, sMed, new Color(1f, 1f, 0.48f), TextAnchor.MiddleCenter);
-        if (Time.time < msgUntil && state != GState.Dead)
-        {
-            Fill(new Rect(vw * 0.5f - 460, 588, 920, 92), new Color(0, 0, 0, 0.68f));
-            Txt(new Rect(vw * 0.5f - 445, 594, 890, 82), msgText, sTxt, W, TextAnchor.MiddleCenter);
-        }
-
-        if (state == GState.Dead)
-        {
-            Fill(new Rect(0, 0, vw, 720), new Color(0.35f, 0, 0, 0.62f));
-            Txt(new Rect(0, 280, vw, 130), "ТЕБЯ УКУСИЛИ\nВозврат на предыдущий этап...", sBig, W, TextAnchor.MiddleCenter);
-        }
-
+        DrawHud(vw, sh, s);
         if (state == GState.Word) DrawWordTerminal(vw);
         if (state == GState.Safe) DrawSafeModal(vw);
-        if (state == GState.Map) DrawKbtuMap(vw);
+        if (state == GState.Map) DrawJournalMap(vw);
+        if (state == GState.Inventory) DrawJournalInventory(vw);
     }
 
     void DrawWordTerminal(float vw)
     {
         float x = vw * 0.5f - 280f, y = 140f;
-        Fill(new Rect(x, y, 560, 410), new Color(0.04f, 0.08f, 0.05f, 0.96f));
-        Fill(new Rect(x + 8, y + 8, 544, 38), new Color(0.1f, 0.3f, 0.14f));
+        Fill(new Rect(0, 0, vw, 720), new Color(0, 0, 0, 0.55f));
+        Panel(new Rect(x, y, 560, 410), new Color(0.03f, 0.07f, 0.04f, 0.97f), new Color(0.25f, 0.6f, 0.32f));
+        RFill(new Rect(x + 8, y + 8, 544, 38), new Color(0.1f, 0.3f, 0.14f), 5f);
         Txt(new Rect(x + 16, y + 12, 520, 30), "ТЕРМИНАЛ ДОСТУПА КБТУ", sMed, new Color(0.55f, 1f, 0.65f), TextAnchor.MiddleCenter);
 
         float cy = y + 58;
@@ -1271,8 +1205,9 @@ public class Game : MonoBehaviour
     void DrawSafeModal(float vw)
     {
         float x = vw * 0.5f - 280f, y = 135f;
-        Fill(new Rect(x, y, 560, 430), new Color(0.11f, 0.12f, 0.14f, 0.96f));
-        Fill(new Rect(x + 8, y + 8, 544, 38), new Color(0.22f, 0.25f, 0.28f));
+        Fill(new Rect(0, 0, vw, 720), new Color(0, 0, 0, 0.55f));
+        Panel(new Rect(x, y, 560, 430), new Color(0.09f, 0.10f, 0.12f, 0.97f), UiAmber);
+        RFill(new Rect(x + 8, y + 8, 544, 38), new Color(0.2f, 0.22f, 0.25f), 5f);
         Txt(new Rect(x + 16, y + 12, 520, 30), $"СЕЙФ ПРЕСС-ЦЕНТРА — ШАГ {safeStep + 1}/3", sMed, new Color(1f, 0.88f, 0.48f), TextAnchor.MiddleCenter);
 
         for (int i = 0; i < 3; i++)
@@ -1298,34 +1233,5 @@ public class Game : MonoBehaviour
         Txt(new Rect(x + 20, y + 326, 520, 28), safeErr, sTxt, new Color(1f, 0.72f, 0.45f), TextAnchor.MiddleCenter);
         if (GUI.Button(new Rect(x + 70, y + 364, 260, 44), "ЗАФИКСИРОВАТЬ (Пробел)", sBtn)) TestDial();
         if (GUI.Button(new Rect(x + 350, y + 364, 140, 44), "ВЫХОД (Esc)", sBtn)) state = GState.Play;
-    }
-
-    void DrawKbtuMap(float vw)
-    {
-        float x = vw * 0.5f - 390f, y = 45f;
-        Fill(new Rect(x, y, 780, 630), new Color(0.07f, 0.08f, 0.09f, 0.96f));
-        Txt(new Rect(x + 20, y + 14, 740, 34), "СХЕМА УНИВЕРСИТЕТА КБТУ — 0 ЭТАЖ И БЛОКИ", sMed, new Color(1f, 0.88f, 0.48f), TextAnchor.MiddleCenter);
-
-        // Wings
-        Fill(new Rect(x + 70, y + 66, 640, 74), new Color(0.16f, 0.45f, 0.22f, 0.85f));   // KB Green top
-        Fill(new Rect(x + 70, y + 140, 120, 250), new Color(0.58f, 0.48f, 0.14f, 0.85f)); // AB Yellow left
-        Fill(new Rect(x + 590, y + 140, 120, 250), new Color(0.55f, 0.16f, 0.16f, 0.85f)); // PF Red right
-        Fill(new Rect(x + 70, y + 390, 640, 74), new Color(0.16f, 0.28f, 0.56f, 0.85f));  // TB Blue bottom
-        Fill(new Rect(x + 250, y + 185, 280, 160), new Color(0.22f, 0.22f, 0.24f, 0.9f)); // Canteen
-
-        Txt(new Rect(x + 70, y + 70, 640, 28), "KB — ул. Казыбек би (Зелёный)   |   [3] 726 Абай   |   [7] 428 Финал   |   [S] Секьюрити", sSmall, Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(x + 74, y + 165, 112, 180), "AB (Жёлтый)\n\n[1] Каб 157\n[6] Каб 270\n[a] 305 (опас)", sSmall, Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(x + 594, y + 165, 112, 180), "PF (Красный)\n\n[2] Каб 117\n[b] 162 (опас)", sSmall, Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(x + 70, y + 395, 640, 64), "TB — ул. Толе би (Синий)\n[X] ТУННЕЛЬ (слева)   |   [B] БУНКЕР (−1 эт)   |   [5] Каб 346", sSmall, Color.white, TextAnchor.MiddleCenter);
-        Txt(new Rect(x + 255, y + 205, 270, 120), $"СТОЛОВАЯ / COWORKING\n[4] 400Б Кабинет Кунаева (4 эт)\n\nТы сейчас: {def.title}", sSmall, new Color(1f, 0.95f, 0.68f), TextAnchor.MiddleCenter);
-
-        string prog = "ПРОГРЕСС: ";
-        for (int i = 1; i <= 7; i++) prog += i <= completed ? $"[{i}:OK] " : (i == completed + 1 ? $"[{i}:>>] " : $"[{i}:--] ");
-        Txt(new Rect(x + 40, y + 482, 700, 32), prog, sTxt, new Color(0.75f, 1f, 0.75f), TextAnchor.MiddleCenter);
-        Txt(new Rect(x + 40, y + 522, 700, 62),
-            "Управление: WASD / Стрелки — шаг   |   Мышь + ЛКМ — огонь / дубинка   |   ПКМ / F — удар дубинкой   |   E — действие\n1-4 / Колесо — оружие   |   Shift — бег / рывок   |   H — аптечка   |   G — граната   |   R — сброс ящиков",
-            sSmall, new Color(0.82f, 0.82f, 0.82f), TextAnchor.MiddleCenter);
-
-        if (GUI.Button(new Rect(x + 310, y + 584, 160, 36), "ЗАКРЫТЬ (Tab/Esc)", sBtn)) { Sfx.PlayClick(); state = GState.Play; }
     }
 }

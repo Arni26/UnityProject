@@ -122,6 +122,14 @@ public static class Sprites
             case "table": return Table();
             case "medkit": return Medkit();
             case "ammo": return Ammo();
+            case "i_pistol": return IPistol();
+            case "i_shotgun": return IShotgun();
+            case "i_rifle": return IRifle();
+            case "i_grenade": return IGrenade();
+            case "i_armor": return IArmor();
+            case "i_dash": return IDash();
+            case "i_heart": return IHeart();
+            case "i_lock": return ILock();
             case "dot": { var c = new Cv(4, 4); c.R(1, 1, 2, 2, H("#fff2a0")); c.S(0, 1, A(H("#ffcc40"), .6f)); c.S(3, 2, A(H("#ffcc40"), .6f)); var t = c.Make(); return t; }
             case "blob": { var c = new Cv(16, 16); for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { float dx = x - 7.5f, dy = y - 7.5f, d = Mathf.Sqrt(dx * dx + dy * dy) / 8f; if (d < 1) c.S(x, y, new Color(1, 1, 1, 1 - d * d)); } return c.Make(); }
             case "shadow": { var c = new Cv(16, 8); for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) { float dx = (x - 7.5f) / 8f, dy = (y - 3.5f) / 4f, d = dx * dx + dy * dy; if (d < 1) c.S(x, y, new Color(0, 0, 0, .45f * (1 - d))); } return c.Make(.5f, .5f); }
@@ -463,6 +471,87 @@ public static class Sprites
         c.R(1, 3, 10, 6, H("#4a5a2a")); c.R(1, 3, 10, 1, H("#6a7a3a")); c.R(3, 5, 6, 2, H("#e8c840"));
         for (int i = 0; i < 3; i++) { c.R(3 + i * 2, 0, 1, 3, H("#e8c840")); c.S(3 + i * 2, 0, H("#b08030")); }
         c.Outline(A(Ink, .9f)); return c.Make(.5f, .3f);
+    }
+
+    // ---------------- UI icons (inventory / hotbar) ----------------
+    static readonly Color GunD = H("#2c3036"), GunM = H("#4c545e"), GunL = H("#8a96a4");
+
+    static Sprite IPistol()
+    {
+        var c = new Cv(16, 12);
+        c.R(2, 2, 12, 4, GunM); c.R(2, 2, 12, 1, GunL); c.R(14, 3, 1, 2, GunD); c.R(3, 5, 11, 1, GunD);
+        c.R(3, 6, 4, 5, WoodD); c.R(4, 6, 2, 4, Wood); c.R(7, 6, 1, 3, GunD); c.R(8, 8, 2, 1, GunD); c.R(10, 6, 1, 3, GunD);
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite IShotgun()
+    {
+        var c = new Cv(22, 10);
+        c.R(8, 2, 13, 2, GunD); c.R(8, 2, 13, 1, GunL); c.R(20, 2, 1, 2, Ink);
+        c.R(6, 2, 5, 4, GunM); c.R(6, 2, 5, 1, GunL); c.R(12, 4, 6, 2, Wood); c.R(12, 4, 6, 1, Sh(Wood, 1.3f));
+        c.R(0, 3, 7, 3, Wood); c.R(0, 5, 4, 3, WoodD); c.R(1, 3, 5, 1, Sh(Wood, 1.3f)); c.R(8, 6, 1, 2, GunD);
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite IRifle()
+    {
+        var c = new Cv(22, 13);
+        c.R(5, 3, 12, 4, GunD); c.R(5, 3, 12, 1, GunM); c.R(17, 4, 4, 1, GunD); c.R(20, 3, 1, 3, GunD);
+        c.R(8, 1, 4, 2, GunD); c.R(9, 1, 2, 1, GunL);
+        c.R(11, 7, 3, 3, GunM); c.R(12, 10, 3, 2, GunM); c.R(7, 7, 2, 3, WoodD);
+        c.R(0, 3, 5, 3, H("#3a3f46")); c.R(0, 6, 3, 2, H("#3a3f46")); c.R(14, 3, 3, 1, H("#5c3a22"));
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite IGrenade()
+    {
+        var c = new Cv(12, 15);
+        var g = H("#55622e");
+        c.Disc(6f, 9.5f, 4.9f, g); c.Disc(4.6f, 8f, 1.6f, Sh(g, 1.35f));
+        c.R(1, 9, 10, 1, Sh(g, .7f)); c.R(5, 5, 1, 9, Sh(g, .7f)); c.R(7, 5, 1, 9, Sh(g, .7f));
+        c.R(4, 2, 4, 3, H("#8a8e92")); c.R(4, 2, 4, 1, H("#b4b8bc")); c.R(8, 2, 2, 6, H("#9aa0a6"));
+        c.S(1, 1, H("#c8c8c8")); c.S(2, 0, H("#c8c8c8")); c.S(3, 1, H("#c8c8c8")); c.S(2, 2, H("#c8c8c8")); c.S(3, 2, H("#c8c8c8"));
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite IArmor()
+    {
+        var c = new Cv(14, 15);
+        var b = H("#3e5f8a");
+        for (int y = 0; y < 14; y++) { int w = y < 8 ? 6 : Mathf.Max(1, 6 - (y - 7)); c.R(7 - w, y, 2 * w, 1, b); }
+        for (int y = 1; y < 12; y++) { int w = y < 8 ? 5 : Mathf.Max(0, 5 - (y - 7)); c.R(7 - w, y, w, 1, Sh(b, 1.25f)); }
+        c.R(6, 2, 2, 9, H("#d8dde4")); c.R(3, 5, 8, 2, H("#d8dde4"));
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite IDash()
+    {
+        var c = new Cv(12, 16);
+        var y1 = H("#ffd23f"); var y2 = H("#fff2a0");
+        c.L(8, 0, 3, 8, y1); c.L(9, 0, 4, 8, y1); c.L(7, 0, 2, 8, y1);
+        c.R(3, 7, 6, 2, y1);
+        c.L(8, 8, 4, 15, y1); c.L(9, 8, 5, 15, y1); c.L(7, 8, 4, 14, y1);
+        c.L(8, 1, 4, 7, y2);
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite IHeart()
+    {
+        var c = new Cv(13, 12);
+        var r = H("#d8342e");
+        c.Disc(3.8f, 3.8f, 3.3f, r); c.Disc(9.2f, 3.8f, 3.3f, r);
+        for (int y = 4; y < 11; y++) { int w = Mathf.Max(0, Mathf.RoundToInt(6.3f - (y - 4) * 0.95f)); c.R(6 - w, y, 2 * w + 1, 1, r); }
+        c.R(2, 2, 2, 2, H("#ff8a80")); c.S(4, 1, H("#ff8a80"));
+        c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite ILock()
+    {
+        var c = new Cv(10, 12);
+        var m = H("#9aa0a6");
+        c.R(2, 1, 1, 5, m); c.R(7, 1, 1, 5, m); c.R(3, 0, 4, 1, m);
+        c.R(1, 5, 8, 7, H("#c8a040")); c.R(1, 5, 8, 1, H("#e8c860")); c.R(4, 7, 2, 3, Ink);
+        c.Outline(A(Ink, .95f)); return c.Make();
     }
 
     static Sprite Dude(Color body, Color skin, Color hair)
