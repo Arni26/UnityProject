@@ -2,10 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-/// <summary>
-/// Procedural 16x16 pixel art: abandoned beige Soviet-style university corridors, offices, bunker, props.
-/// 1 tile = 1 world unit (PPU 16). Props have a bottom-centre pivot so they y-sort with characters.
-/// </summary>
 public static class Sprites
 {
     public const int T = 16;
@@ -25,7 +21,6 @@ public static class Sprites
         }
     }
 
-    // ---------- tiny canvas, y = 0 is the TOP row ----------
     class Cv
     {
         public int w, h; public Color[] p;
@@ -75,7 +70,6 @@ public static class Sprites
         cache[k] = s; return s;
     }
 
-    // palettes
     static readonly Color WallUp = H("#cbb68c"), WallLow = H("#8d7a58"), Stripe = H("#6a5a40"), Base = H("#4a3d2c"), Peel = H("#e3d8bb"), Stain = H("#9a8660");
     static readonly Color Conc = H("#6b6e70"), Rust = H("#7a4a2a"), Blood = H("#6a1010"), Blood2 = H("#8c1a17"), Wood = H("#7a5636"), WoodD = H("#523822"), Metal = H("#5c6a62"), Ink = H("#16120f");
 
@@ -130,6 +124,8 @@ public static class Sprites
             case "i_dash": return IDash();
             case "i_heart": return IHeart();
             case "i_lock": return ILock();
+            case "spit": return Spit();
+            case "brick": return Brick();
             case "dot": { var c = new Cv(4, 4); c.R(1, 1, 2, 2, H("#fff2a0")); c.S(0, 1, A(H("#ffcc40"), .6f)); c.S(3, 2, A(H("#ffcc40"), .6f)); var t = c.Make(); return t; }
             case "blob": { var c = new Cv(16, 16); for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { float dx = x - 7.5f, dy = y - 7.5f, d = Mathf.Sqrt(dx * dx + dy * dy) / 8f; if (d < 1) c.S(x, y, new Color(1, 1, 1, 1 - d * d)); } return c.Make(); }
             case "shadow": { var c = new Cv(16, 8); for (int y = 0; y < 8; y++) for (int x = 0; x < 16; x++) { float dx = (x - 7.5f) / 8f, dy = (y - 3.5f) / 4f, d = dx * dx + dy * dy; if (d < 1) c.S(x, y, new Color(0, 0, 0, .45f * (1 - d))); } return c.Make(.5f, .5f); }
@@ -143,13 +139,12 @@ public static class Sprites
         return null;
     }
 
-    // ---------------- floors ----------------
     static Sprite Floor(string th, int v)
     {
         var c = new Cv(T, T); int s = v * 31 + th.Length * 7;
         switch (th)
         {
-            case "lino": // worn beige linoleum checks
+            case "lino":
                 {
                     Color c1 = H("#9c917a"), c2 = H("#8a806a");
                     for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) c.S(x, y, ((x / 8 + y / 8) % 2 == 0) ? c1 : c2);
@@ -183,7 +178,7 @@ public static class Sprites
                     break;
                 }
         }
-        // wear and tear by variant
+
         int kind = v % 6;
         if (kind == 1) { int x0 = (int)(N(v, 1, s) * 10) + 2, y0 = 2; for (int i = 0; i < 12; i++) { c.S(x0, y0, A(Ink, .45f)); y0++; x0 += N(i, v, s) > .5f ? 1 : (N(i, v, s) < .25f ? -1 : 0); } }
         if (kind == 2) for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) { float dx = x - 8 - N(v, 2, s) * 4, dy = y - 8; if (dx * dx + dy * dy < 22 + N(x, y, s) * 10) c.S(x, y, A(H("#3a3226"), .22f)); }
@@ -191,7 +186,6 @@ public static class Sprites
         return c.Make();
     }
 
-    // ---------------- walls: 3/4 view front face ----------------
     static Sprite Wall(string th, int v)
     {
         var c = new Cv(T, T); int s = v * 17 + 3;
@@ -200,28 +194,28 @@ public static class Sprites
             for (int y = 0; y < T; y++) for (int x = 0; x < T; x++) c.S(x, y, Sh(Conc, .9f + N(x, y, s) * .12f - (y > 12 ? .15f : 0)));
             c.R(0, 0, T, 1, Sh(Conc, 1.2f)); c.R(0, 7, T, 1, A(Ink, .35f)); c.R(0, 14, T, 2, Sh(Conc, .55f));
             if (v % 3 == 1) for (int y = 1; y < 12; y++) c.S(4 + (y % 3 == 0 ? 1 : 0), y, A(Rust, .5f - y * .03f));
-            if (v % 4 == 2) { c.R(5, 2, 6, 4, H("#3a3d40")); c.R(6, 3, 4, 2, H("#a89a4a")); } // vent / lamp box
+            if (v % 4 == 2) { c.R(5, 2, 6, 4, H("#3a3d40")); c.R(6, 3, 4, 2, H("#a89a4a")); }
             return c.Make();
         }
-        // beige two-tone corridor wall (paint on top, darker wainscot below)
+
         for (int y = 0; y < T; y++) for (int x = 0; x < T; x++)
             {
                 Color b = y < 9 ? WallUp : WallLow;
                 b = Sh(b, .94f + N(x, y, s) * .1f);
-                if (y < 9) b = Color.Lerp(b, Stain, Mathf.Clamp01(N(x / 3, 0, s) - .55f) * (1 - y / 9f) * 1.6f); // water stains from the ceiling
+                if (y < 9) b = Color.Lerp(b, Stain, Mathf.Clamp01(N(x / 3, 0, s) - .55f) * (1 - y / 9f) * 1.6f);
                 c.S(x, y, b);
             }
         c.R(0, 0, T, 1, Sh(WallUp, 1.12f)); c.R(0, 9, T, 1, Stripe); c.R(0, 14, T, 2, Base);
         for (int i = 0; i < 4; i++) { int px = (int)(N(i, v, s) * 14), py = (int)(N(v, i, s) * 7) + 1; if (N(i, i, s + v) > .55f) { c.R(px, py, 2, 1, Peel); c.S(px + 1, py + 1, Peel); } }
         switch (th == "beige" ? v % 9 : 0)
         {
-            case 1: c.L(3, 1, 6, 6, A(Ink, .55f)); c.L(6, 6, 5, 12, A(Ink, .45f)); break;                     // crack
-            case 2: c.Box(2, 2, 12, 7, H("#5a6e7a"), WoodD); c.L(1, 3, 14, 6, Wood); c.L(1, 7, 14, 4, Wood); break; // boarded window
-            case 3: c.Box(1, 1, 14, 8, H("#2f4a36"), WoodD); c.L(4, 4, 9, 4, A(Color.white, .5f)); c.L(4, 6, 7, 6, A(Color.white, .4f)); break; // chalkboard
-            case 4: c.R(5, 2, 6, 7, H("#e9e2cc")); c.R(6, 3, 4, 2, H("#b03030")); c.R(6, 6, 4, 1, A(Ink, .5f)); c.R(6, 7, 3, 1, A(Ink, .5f)); break; // poster
-            case 5: for (int i = 0; i < 5; i++) { c.R(4 + i, 3 + i * 2, 2, 2, A(Blood, .8f)); } c.R(3, 2, 3, 2, Blood2); break;  // bloody hand smear
-            case 6: c.R(5, 2, 6, 3, H("#2a7a3a")); c.R(6, 3, 1, 1, Color.white); c.R(8, 3, 2, 1, Color.white); break; // exit sign
-            case 7: c.R(6, 1, 4, 2, H("#3a3530")); c.R(6, 3, 4, 2, H("#f2df8a")); break; // wall lamp
+            case 1: c.L(3, 1, 6, 6, A(Ink, .55f)); c.L(6, 6, 5, 12, A(Ink, .45f)); break;
+            case 2: c.Box(2, 2, 12, 7, H("#5a6e7a"), WoodD); c.L(1, 3, 14, 6, Wood); c.L(1, 7, 14, 4, Wood); break;
+            case 3: c.Box(1, 1, 14, 8, H("#2f4a36"), WoodD); c.L(4, 4, 9, 4, A(Color.white, .5f)); c.L(4, 6, 7, 6, A(Color.white, .4f)); break;
+            case 4: c.R(5, 2, 6, 7, H("#e9e2cc")); c.R(6, 3, 4, 2, H("#b03030")); c.R(6, 6, 4, 1, A(Ink, .5f)); c.R(6, 7, 3, 1, A(Ink, .5f)); break;
+            case 5: for (int i = 0; i < 5; i++) { c.R(4 + i, 3 + i * 2, 2, 2, A(Blood, .8f)); } c.R(3, 2, 3, 2, Blood2); break;
+            case 6: c.R(5, 2, 6, 3, H("#2a7a3a")); c.R(6, 3, 1, 1, Color.white); c.R(8, 3, 2, 1, Color.white); break;
+            case 7: c.R(6, 1, 4, 2, H("#3a3530")); c.R(6, 3, 4, 2, H("#f2df8a")); break;
         }
         return c.Make();
     }
@@ -233,7 +227,6 @@ public static class Sprites
         return c.Make();
     }
 
-    // ---------------- decals ----------------
     static Sprite Decal(string kind, int v)
     {
         var c = new Cv(T, T); int s = v * 13 + kind.Length;
@@ -259,7 +252,6 @@ public static class Sprites
         return c.Make();
     }
 
-    // ---------------- props (pivot bottom centre) ----------------
     static Sprite Desk(bool pc)
     {
         var c = new Cv(16, 18);
@@ -473,7 +465,6 @@ public static class Sprites
         c.Outline(A(Ink, .9f)); return c.Make(.5f, .3f);
     }
 
-    // ---------------- UI icons (inventory / hotbar) ----------------
     static readonly Color GunD = H("#2c3036"), GunM = H("#4c545e"), GunL = H("#8a96a4");
 
     static Sprite IPistol()
@@ -552,6 +543,26 @@ public static class Sprites
         c.R(2, 1, 1, 5, m); c.R(7, 1, 1, 5, m); c.R(3, 0, 4, 1, m);
         c.R(1, 5, 8, 7, H("#c8a040")); c.R(1, 5, 8, 1, H("#e8c860")); c.R(4, 7, 2, 3, Ink);
         c.Outline(A(Ink, .95f)); return c.Make();
+    }
+
+    static Sprite Spit()
+    {
+        var c = new Cv(8, 8);
+        c.Disc(4f, 4f, 3.4f, H("#6fdc3a"));
+        c.Disc(3.2f, 3.2f, 1.3f, H("#c8ff90"));
+        c.Outline(A(H("#1f4a10"), .9f));
+        return c.Make();
+    }
+
+    static Sprite Brick()
+    {
+        var c = new Cv(9, 7);
+        c.R(0, 1, 9, 5, H("#9a4a32"));
+        c.R(0, 1, 9, 1, H("#c06a4a"));
+        c.R(4, 1, 1, 5, H("#6a3020"));
+        c.Noise(5, .08f);
+        c.Outline(A(Ink, .9f));
+        return c.Make();
     }
 
     static Sprite Dude(Color body, Color skin, Color hair)

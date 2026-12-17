@@ -2,15 +2,6 @@ using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 
-/// <summary>
-/// One playable KBTU location. Map chars:
-///   ' ' void/wall   '.' floor   'U' / portal chars = doors   'P' player start   'Z' zombie
-///   y locker key   L padlocked locker   R card reader   V word terminal   Q dial safe
-///   q w e o clue notes   f fuse   u fusebox   c crate   p plate   r g t j colored levers (PF/KB/TB/AB)
-///   n console   K tunnel key   m medkit   A ammo
-///   h canned shelf   s sofa   N survivor   D desk   H bookshelf   l locker   T table
-///   i chair   I fallen chair   v dead plant   W KBTU board   M dossier note
-/// </summary>
 public class AreaDef
 {
     public string key, title, hint, dossier;
@@ -21,7 +12,7 @@ public class AreaDef
     public string floorTheme = "lino", wallTheme = "beige";
     public bool isClassroom;
 
-    public int puzzle; // 1..7 for puzzle rooms
+    public int puzzle;
     public bool needKeyCard, needWord, needSafe, needFuses, needCrates, lockerHasFuse, flash, alarm;
     public int seqLen;
     public string wordGroup;
@@ -83,7 +74,6 @@ public static class Areas
         if (d != null) return;
         d = new Dictionary<string, AreaDef>();
 
-        // ---- Bunker (-1 floor): shelves with cans, sofa, 3 survivors ----
         var bk = Add("bunker", "Бункер (−1 этаж)",
             new RB(16, 7, 7)
                 .Put('h', 1, 0, 2, 0, 3, 0, 4, 0)
@@ -97,7 +87,6 @@ public static class Areas
             dossier: "Журнал №1: Сигнализация сработала, когда зомби прорвали турникеты со стороны Казыбек би. Главный выход и все ворота закрыты — спасёт только подземный туннель (0 этаж, TB слева), но ключ у охраны.");
         bk.portals['U'] = "hub";
 
-        // ---- Floor 0 hub: KBTU square ring around Canteen / Coworking ----
         var hub = Add("hub", "Блоки КБТУ — 0 этаж", HubRows(), new Color(.94f, .93f, .9f),
             "Сирена! Перемещайся по 0 этажу между блоками: KB (верх), AB (лево), PF (право), TB (низ). Tab/M — карта.",
             floorTheme: "lino", wallTheme: "beige",
@@ -113,7 +102,6 @@ public static class Areas
         hub.labels.Add((24, 25.5f, "TB — Толе би (Синий)"));
         hub.labels.Add((24, 15f, "СТОЛОВАЯ / COWORKING"));
 
-        // ---- Stage 1: Locker key -> Padlocked locker -> Keycard -> Card reader ----
         var p1 = Add("p1", "Этап 1: Каб. 157 — Блок AB",
             new RB(18, 9, 8)
                 .Put('H', 0, 0, 1, 0).Put('R', 10, 0).Put('L', 16, 0)
@@ -128,7 +116,6 @@ public static class Areas
             dossier: "Запись студента (AB 157): Лаборант бросил ключи от шкафа в дальнем углу и побежал на лестницу. Пропуск от 1 блока заперт в металлическом шкафчике.");
         p1.puzzle = 1; p1.needKeyCard = true;
 
-        // ---- Stage 2: KBTU word terminal + 3 clue notes ----
         var p2 = Add("p2", "Этап 2: Каб. 117 — Блок PF",
             new RB(20, 9, 9)
                 .Put('H', 0, 0, 19, 0).Put('v', 16, 0).Put('l', 18, 7, 19, 7)
@@ -137,12 +124,11 @@ public static class Areas
                 .Put('V', 9, 3).Put('q', 1, 1).Put('w', 18, 1).Put('e', 1, 7).Put('M', 11, 4)
                 .Put('Z', 9, 1, 2, 5, 17, 5, 10, 7).Rows(),
             new Color(1f, .88f, .86f),
-            "Найди 3 записки с подсказками (E) и введи кбтушное слово-пароль на терминале (E).",
+            "Найди 3 записки с вопросами (E), угадай ответ и введи его на терминале (E).",
             floorTheme: "lino", wallTheme: "beige", isClassroom: true,
-            dossier: "Служебная записка (PF 117): Система доступа крыла Панфилова принимает только одно кодовое слово из архива КБТУ. Без всех трёх подсказок не угадать.");
+            dossier: "Служебная записка (PF 117): Система доступа крыла Панфилова принимает ответ на викторину по истории Алматы. Все три вопроса ведут к одному ответу.");
         p2.puzzle = 2; p2.needWord = true; p2.wordGroup = "pf";
 
-        // ---- Stage 3: Abai Press Center 726 — 3 notes + Interactive Dial Safe ----
         var p3 = Add("p3", "Этап 3: Каб. 726 «Абай пресс-центр» — KB",
             new RB(18, 10, 8)
                 .Put('H', 0, 0, 1, 0, 16, 0, 17, 0).Put('v', 0, 9)
@@ -156,7 +142,6 @@ public static class Areas
             dossier: "Пресс-центр имени Абая (726): В старом сейфе репортёров лежит резервный дробовик. Комбинацию разделили между столами.");
         p3.puzzle = 3; p3.needSafe = true;
 
-        // ---- Stage 4: 400Б Кабинет Кунаева — 4th floor fuses ----
         var p4 = Add("p4", "Этап 4: 400Б «Кабинет Кунаева» — 4 этаж",
             new RB(24, 12, 11)
                 .Void(5, 3, 2, 2).Void(17, 3, 2, 2).Void(5, 7, 2, 2).Void(17, 7, 2, 2).Void(10, 5, 4, 2)
@@ -170,7 +155,6 @@ public static class Areas
             dossier: "Мемориальный зал Кунаева (400Б): Свет на 4 этаже выбило при срабатывании гермозатворов. Восстанови щиток у центральных колонн.");
         p4.puzzle = 4; p4.needFuses = true;
 
-        // ---- Stage 5: Crates & plates in TB 346 ----
         var p5 = Add("p5", "Этап 5: Каб. 346 — Блок TB",
             new RB(18, 11, 8)
                 .Put('D', 0, 0, 1, 0, 16, 0, 17, 0).Put('M', 2, 1).Put('v', 17, 10)
@@ -182,7 +166,6 @@ public static class Areas
             dossier: "Складская аудитория TB 346: Датчики давления в полу разблокируют оружейный шлюз крыла Толе би.");
         p5.puzzle = 5; p5.needCrates = true;
 
-        // ---- Stage 6: Flashing KBTU wing color sequence (AB 270) ----
         var p6 = Add("p6", "Этап 6: Каб. 270 — Блок AB, 2 этаж",
             new RB(24, 12, 11)
                 .Void(5, 2, 2, 2).Void(17, 2, 2, 2).Void(5, 8, 2, 2).Void(17, 8, 2, 2)
@@ -197,7 +180,6 @@ public static class Areas
             dossier: "Диспетчерская AB 270: Красный — Панфилова, Зелёный — Казыбек би, Синий — Толе би, Жёлтый — Абылай хана. Прошивка требует точный код цветов.");
         p6.puzzle = 6; p6.seqLen = 5; p6.flash = true;
 
-        // ---- Stage 7: Final Cab 428 — Key -> Locker (3rd Fuse) -> Fusebox -> KBTU Command Word ----
         var p7 = Add("p7", "Этап 7: Каб. 428 — KB, 4 этаж (Финал)",
             new RB(26, 14, 12)
                 .Void(6, 3, 2, 2).Void(18, 3, 2, 2).Void(6, 9, 2, 2).Void(18, 9, 2, 2)
@@ -213,7 +195,6 @@ public static class Areas
             dossier: "Узел управления (428): Последний предохранитель заперт в шкафчике — ключ обронили в юго-восточном углу. После подачи питания терминал откроет комнату Секьюрити.");
         p7.puzzle = 7; p7.needFuses = true; p7.lockerHasFuse = true; p7.needWord = true; p7.wordGroup = "final";
 
-        // ---- Security room (Tunnel Key) ----
         var sec = Add("sec", "Секьюрити — Пост охраны",
             new RB(24, 12, 11).Void(5, 3, 2, 6).Void(17, 3, 2, 6)
                 .Put('l', 0, 0, 1, 0, 22, 0, 23, 0).Put('D', 9, 2, 14, 2).Put('i', 9, 3, 14, 3).Put('I', 12, 7)
@@ -223,7 +204,6 @@ public static class Areas
             floorTheme: "conc", wallTheme: "conc",
             dossier: "Журнал охраны: Ключ от подземного туннеля лежит на стойке в глубине поста. Беги к выходу на 0 этаже (TB, внизу слева).");
 
-        // ---- Infested optional offices (high risk, ammo & medkits) ----
         string[] ik = { "inf1", "inf2", "inf3" };
         string[] it = { "Каб. 305 — ОПАСНО", "Каб. 162 — ОПАСНО", "Каб. 25 — ОПАСНО" };
         for (int i = 0; i < 3; i++)
@@ -253,19 +233,17 @@ public static class Areas
         for (int r = 2; r <= 27; r++) for (int c = 2; c <= 45; c++) g[r][c] = '.';
         for (int r = 6; r <= 23; r++) for (int c = 6; c <= 41; c++) g[r][c] = ' ';
 
-        // Portals along the 4 wings
         g[10][1] = '1'; g[10][46] = '2'; g[1][22] = '3'; g[6][24] = '4'; g[28][30] = '5';
         g[20][1] = '6'; g[20][46] = '7'; g[1][36] = 'S'; g[28][3] = 'X'; g[28][10] = 'B';
         g[15][1] = 'a'; g[15][46] = 'b'; g[6][15] = 'c';
 
-        // Abandoned university corridor furniture (never blocking 4-tile-wide corridors or portals)
         g[4][2] = 'l'; g[5][2] = 'l'; g[13][2] = 'l'; g[22][2] = 'l'; g[23][2] = 'l';
         g[4][45] = 'l'; g[5][45] = 'l'; g[13][45] = 'l'; g[22][45] = 'l'; g[23][45] = 'l';
         g[2][8] = 'D'; g[2][15] = 'D'; g[2][29] = 'I';
         g[27][18] = 'D'; g[27][25] = 'I'; g[27][36] = 'D';
         g[4][4] = 'v'; g[4][43] = 'v'; g[25][4] = 'v'; g[25][43] = 'v'; g[5][20] = 'v'; g[5][28] = 'v'; g[24][16] = 'v';
-        g[24][10] = 'W'; // KBTU map board directly opposite Bunker exit
-        g[26][13] = 'M'; // Briefing note outside bunker
+        g[24][10] = 'W';
+        g[26][13] = 'M';
 
         var o = new string[H];
         for (int i = 0; i < H; i++) o[i] = new string(g[i]);
@@ -285,7 +263,6 @@ public static class Areas
         return n;
     }
 
-    /// <summary>Editor/CI sanity check: every object reachable around solids AND every puzzle has all required objects.</summary>
     public static string Validate()
     {
         Init();
@@ -313,7 +290,7 @@ public static class Areas
                     if (x < 0 || y < 0 || x >= a.W || y >= a.H || seen[x, y] || a.map[y][x] == ' ') continue;
                     char ch = a.map[y][x];
                     seen[x, y] = true;
-                    if (SolidChars.IndexOf(ch) >= 0) continue; // reachable, don't walk through
+                    if (SolidChars.IndexOf(ch) >= 0) continue;
                     if (a.portals.ContainsKey(ch)) continue;
                     q.Enqueue(new Vector2Int(x, y));
                 }
@@ -323,7 +300,6 @@ public static class Areas
                     if (a.map[r][c] != ' ' && !seen[c, r])
                         sb.AppendLine($"{a.key}: unreachable '{a.map[r][c]}' at {c},{r}");
 
-            // Puzzle integrity checks
             if (a.needKeyCard && (!HasChar(a, 'y') || !HasChar(a, 'L') || !HasChar(a, 'R')))
                 sb.AppendLine(a.key + ": needKeyCard requires y, L, R");
             if (a.needWord && (!HasChar(a, 'V') || !HasChar(a, 'q')))

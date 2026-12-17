@@ -1,344 +1,5 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
-
-public enum AnimClip { Pickup, Attack, Shoot, Victory, Hurt, Fall, Dead }
-
-public static class DepthSort
-{
-    public static int Order(float feetY) => 2000 - Mathf.RoundToInt(feetY * 20f);
-}
-
-public class Interactable : MonoBehaviour
-{
-    public string prompt;
-    public System.Action use;
-    public float range = 1.45f;
-}
-
-public class Portal : MonoBehaviour
-{
-    public string target;
-    void OnTriggerEnter2D(Collider2D o)
-    {
-        if (o.GetComponent<Player>() != null) Game.I.TryGo(target);
-    }
-}
-
-public class Pickup : MonoBehaviour
-{
-    public char kind;
-    public string id;
-    float baseY;
-    float phase;
-
-    void Start() { baseY = transform.position.y; phase = Random.value * 6.28f; }
-
-    void Update()
-    {
-        var p = transform.position;
-        p.y = baseY + Mathf.Sin(Time.time * 3.5f + phase) * 0.06f;
-        transform.position = p;
-    }
-
-    void OnTriggerEnter2D(Collider2D o)
-    {
-        if (o.GetComponent<Player>() == null) return;
-        Game.I.Collect(kind, id);
-        Destroy(gameObject);
-    }
-}
-
-public class LampFlicker : MonoBehaviour
-{
-    public Color baseColor = new Color(1f, 0.9f, 0.65f, 0.5f);
-    SpriteRenderer sr;
-    float phase;
-
-    void Awake() { sr = GetComponent<SpriteRenderer>(); phase = Random.Range(0f, 100f); }
-
-    void Update()
-    {
-        if (sr == null) return;
-        float n = Mathf.PerlinNoise(Time.time * 6.5f, phase);
-        float drop = n < 0.22f ? 0.28f : 1f;
-        float k = (0.72f + n * 0.35f) * drop;
-        sr.color = new Color(baseColor.r, baseColor.g, baseColor.b, baseColor.a * k);
-    }
-}
-
-public class GhostTrail : MonoBehaviour
-{
-    SpriteRenderer sr;
-    Color col;
-    float life = 0.22f, maxLife = 0.22f;
-
-    public static void Spawn(Sprite spr, bool flipX, Vector3 pos, Vector3 scale, int sortOrder)
-    {
-        var g = new GameObject("ghost");
-        g.transform.position = pos;
-        g.transform.localScale = scale;
-        var gt = g.AddComponent<GhostTrail>();
-        gt.sr = g.AddComponent<SpriteRenderer>();
-        gt.sr.sprite = spr;
-        gt.sr.flipX = flipX;
-        gt.sr.sortingOrder = sortOrder - 1;
-        gt.col = new Color(0.45f, 0.85f, 1f, 0.55f);
-        gt.sr.color = gt.col;
-    }
-
-    void Update()
-    {
-        life -= Time.deltaTime;
-        if (life <= 0f) { Destroy(gameObject); return; }
-        sr.color = new Color(col.r, col.g, col.b, col.a * (life / maxLife));
-    }
-}
-
-public class Corpse : MonoBehaviour
-{
-    public Sprite[] fallFrames, deadFrames;
-    public bool flipX, tiltOnDead;
-    public Color tint = Color.white;
-    SpriteRenderer sr;
-    float t;
-    const float FallDur = 0.38f;
-    bool settled;
-
-    void Awake() { sr = GetComponent<SpriteRenderer>(); }
-
-    void Update()
-    {
-        if (settled || sr == null) return;
-        t += Time.deltaTime;
-        float targetAng = tiltOnDead ? (flipX ? -82f : 82f) : 0f;
-        if (t < FallDur)
-        {
-            if (fallFrames != null && fallFrames.Length > 0)
-            {
-                int idx = Mathf.Min(fallFrames.Length - 1, Mathf.FloorToInt((t / FallDur) * fallFrames.Length));
-                sr.sprite = fallFrames[idx];
-            }
-            if (tiltOnDead)
-                transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, targetAng, t / FallDur));
-            sr.flipX = flipX;
-            sr.color = tint;
-        }
-        else
-        {
-            settled = true;
-            if (deadFrames != null && deadFrames.Length > 0)
-                sr.sprite = deadFrames[Random.Range(0, deadFrames.Length)];
-            if (tiltOnDead) transform.rotation = Quaternion.Euler(0f, 0f, targetAng);
-            sr.flipX = flipX;
-            sr.color = tint * 0.9f;
-            sr.sortingOrder = -120;
-        }
-    }
-}
-
-public class Bullet : MonoBehaviour
-{
-    public Vector2 dir;
-    public float dmg, life = 0.55f, speed = 26f;
-
-    void Update()
-    {
-        float step = speed * Time.deltaTime;
-        var hit = Physics2D.Raycast(transform.position, dir, step + 0.08f);
-        if (hit.collider != null)
-        {
-            var z = hit.collider.GetComponent<Zombie>();
-            if (z != null) z.Hurt(dmg, dir * 4.5f);
-            else Player.Flash(hit.point, 0.32f, new Color(1f, 0.85f, 0.45f, 0.7f), 0.06f);
-            Destroy(gameObject);
-            return;
-        }
-        transform.position += (Vector3)(dir * step);
-        life -= Time.deltaTime;
-        if (life <= 0f) Destroy(gameObject);
-    }
-}
-
-public class Zombie : MonoBehaviour
-{
-    public static readonly List<Zombie> Active = new List<Zombie>();
-
-    public string id;
-    public float hp = 4f, sight = 6f;
-    public AnimSet set;
-    public bool faceLeft;
-
-    Rigidbody2D rb;
-    Transform gfx;
-    SpriteRenderer sr;
-    bool aggro;
-    float lostT, nextBite, flashT, wanderT, speed, atkUntil, phase;
-    Vector2 wanderDir, kb, moveVel;
-
-    void OnEnable() { Active.Add(this); }
-    void OnDisable() { Active.Remove(this); }
-
-    void Awake()
-    {
-        var sh = new GameObject("shadow");
-        sh.transform.SetParent(transform, false);
-        sh.transform.localPosition = new Vector3(0, -0.32f, 0);
-        sh.transform.localScale = new Vector3(0.7f, 0.7f, 1f);
-        var ssr = sh.AddComponent<SpriteRenderer>();
-        ssr.sprite = Sprites.Get("shadow");
-        ssr.sortingOrder = -100;
-
-        gfx = new GameObject("gfx").transform;
-        gfx.SetParent(transform, false);
-        sr = gfx.gameObject.AddComponent<SpriteRenderer>();
-        if (Sheets.ZSets != null && Sheets.ZSets.Length > 0)
-        {
-            set = Sheets.ZSets[Random.Range(0, Sheets.ZSets.Length)];
-            sr.sprite = set.idle[0];
-            gfx.localPosition = new Vector3(0, -0.32f, 0);
-            gfx.localScale = Vector3.one * set.scale;
-        }
-        else
-        {
-            sr.sprite = Sprites.Get("zombie");
-            gfx.localPosition = new Vector3(0, -0.32f, 0);
-        }
-
-        phase = Random.value * 4f;
-        rb = gameObject.AddComponent<Rigidbody2D>();
-        rb.gravityScale = 0f;
-        rb.freezeRotation = true;
-        rb.linearDamping = 0f;
-        rb.collisionDetectionMode = CollisionDetectionMode2D.Continuous;
-        var cc = gameObject.AddComponent<CircleCollider2D>();
-        cc.radius = 0.28f;
-
-        speed = Random.Range(1.55f, 2.2f);
-        wanderT = Random.Range(0f, 2f);
-    }
-
-    public void Hurt(float d, Vector2 push)
-    {
-        hp -= d;
-        aggro = true;
-        lostT = Time.time + 8f;
-        flashT = 0.22f;
-        kb += push;
-        Sfx.PlayHit();
-        Player.Flash((Vector2)transform.position + Random.insideUnitCircle * 0.2f, 0.45f, new Color(0.85f, 0.08f, 0.08f, 0.85f), 0.14f);
-        if (hp <= 0f)
-        {
-            Game.I.OnZombieDeath(this);
-            Destroy(gameObject);
-        }
-    }
-
-    void Update()
-    {
-        var g = Game.I;
-        if (flashT > 0f)
-        {
-            flashT -= Time.deltaTime;
-            sr.color = Color.Lerp(g.def.tint, Color.red, 0.8f);
-        }
-        else sr.color = g.def.tint;
-
-        sr.sortingOrder = DepthSort.Order(transform.position.y - 0.32f);
-
-        if (g.state != GState.Play) { moveVel = Vector2.zero; return; }
-
-        Vector2 p = transform.position, pp = g.player.transform.position;
-        float d = Vector2.Distance(p, pp);
-        int wall = 1 << Game.LWall;
-        bool los = !Physics2D.Linecast(p, pp, wall);
-        if (d < sight && los) { aggro = true; lostT = Time.time + 6f; }
-        if (aggro && Time.time > lostT) aggro = false;
-
-        Vector2 mv = Vector2.zero;
-        float sp = speed;
-        if (aggro)
-        {
-            if (d < 2.2f && los) mv = (pp - p).normalized;
-            else if (g.NextStep(p, out var tgt)) mv = (tgt - p).normalized;
-        }
-        else
-        {
-            sp = speed * 0.35f;
-            if (Time.time > wanderT)
-            {
-                wanderT = Time.time + Random.Range(1.5f, 3.5f);
-                wanderDir = Random.value < 0.4f ? Vector2.zero : Random.insideUnitCircle.normalized;
-            }
-            mv = wanderDir;
-        }
-
-        // Soft separation from nearby zombies so crowds don't stack into one sprite
-        Vector2 sep = Vector2.zero;
-        for (int i = 0; i < Active.Count; i++)
-        {
-            var o = Active[i];
-            if (o == null || o == this) continue;
-            Vector2 diff = p - (Vector2)o.transform.position;
-            float dist = diff.magnitude;
-            if (dist > 0.001f && dist < 0.65f)
-                sep += diff / dist * ((0.65f - dist) / 0.65f * 1.8f);
-        }
-
-        kb = Vector2.Lerp(kb, Vector2.zero, 8f * Time.deltaTime);
-        moveVel = mv * sp + sep + kb;
-
-        faceLeft = (aggro || Mathf.Abs(mv.x) < 0.02f) ? pp.x < p.x : mv.x < 0f;
-        UpdateAnim(mv);
-
-        if (d < 0.85f && Time.time > nextBite)
-        {
-            nextBite = Time.time + 0.9f;
-            atkUntil = Time.time + 0.35f;
-            g.player.Hurt(10f);
-        }
-    }
-
-    void FixedUpdate()
-    {
-        if (rb != null) rb.linearVelocity = moveVel;
-    }
-
-    void UpdateAnim(Vector2 mv)
-    {
-        sr.flipX = faceLeft;
-        if (set == null) return;
-
-        Sprite[] clip;
-        float rate;
-        if (flashT > 0f && set.hurt != null)
-        {
-            clip = set.hurt; rate = 8f;
-            gfx.localRotation = Quaternion.Euler(0f, 0f, faceLeft ? -14f : 14f);
-            gfx.localScale = Vector3.one * set.scale;
-        }
-        else if (Time.time < atkUntil && set.attack != null)
-        {
-            clip = set.attack; rate = 8f;
-            gfx.localRotation = Quaternion.Euler(0f, 0f, faceLeft ? 12f : -12f);
-            gfx.localScale = Vector3.one * (set.scale * 1.07f);
-        }
-        else
-        {
-            gfx.localRotation = Quaternion.identity;
-            gfx.localScale = Vector3.one * set.scale;
-            if (mv.sqrMagnitude > 0.01f)
-            {
-                clip = (aggro && set.run != null && set.run.Length > 0) ? set.run : set.walk;
-                rate = aggro ? 7f : 4.5f;
-            }
-            else { clip = set.idle ?? set.walk; rate = 2f; }
-        }
-
-        if (clip != null && clip.Length > 0)
-            sr.sprite = clip[(int)(Time.time * rate + phase) % clip.Length];
-    }
-}
 
 public class Player : MonoBehaviour
 {
@@ -410,6 +71,7 @@ public class Player : MonoBehaviour
         invUntil = Time.time + 0.25f;
         PlayClip(AnimClip.Hurt, 0.28f);
         Sfx.PlayBite();
+        Sfx.PlayHurt();
         g.Shake(0.14f);
         if (g.hp <= 0f) g.Die();
     }
@@ -430,7 +92,6 @@ public class Player : MonoBehaviour
             return;
         }
 
-        // Combine direct WASD / Arrow key polling + Input Axes so movement works in every Unity 6 input setup
         float hx = (Input.GetKey(KeyCode.D) || Input.GetKey(KeyCode.RightArrow) ? 1f : 0f)
                  - (Input.GetKey(KeyCode.A) || Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
         float hy = (Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow) ? 1f : 0f)
@@ -476,7 +137,6 @@ public class Player : MonoBehaviour
 
         UpdateAnim(moveInput);
 
-        // Footstep sound & dust puffs
         if (moveInput.sqrMagnitude > 0.01f && Time.time >= dashUntil)
         {
             stepT -= Time.deltaTime;
@@ -490,7 +150,6 @@ public class Player : MonoBehaviour
         }
         else stepT = 0.05f;
 
-        // Weapon switching
         for (int i = 0; i < 4; i++)
             if (Input.GetKeyDown(KeyCode.Alpha1 + i) && g.hasW[i]) g.cur = i;
         float sc = Input.mouseScrollDelta.y;
@@ -504,14 +163,13 @@ public class Player : MonoBehaviour
             }
         }
 
-        // Attack & abilities
         if ((Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.F)) && Time.time > nextAtk) MeleeSwing(transform.position);
         bool fire = g.cur == 3 ? Input.GetMouseButton(0) : Input.GetMouseButtonDown(0);
+        if (GUIUtility.hotControl != 0) fire = false;
         if (fire && Time.time > nextAtk) Attack();
         if (Input.GetKeyDown(KeyCode.G)) Grenade();
         if (Input.GetKeyDown(KeyCode.H)) g.UseMedkit();
 
-        // Nearest interactable
         Interactable best = null;
         float bd = float.MaxValue;
         foreach (var it in g.inters)
@@ -596,11 +254,10 @@ public class Player : MonoBehaviour
         Destroy(slash, 0.12f);
 
         bool landed = false;
-        foreach (var c in Physics2D.OverlapCircleAll(p + aim * 0.65f, 1.15f))
+        foreach (Zombie z in Zombie.InCircle(p + aim * 0.65f, 0.9f))
         {
-            var z = c.GetComponent<Zombie>();
-            if (z == null) continue;
-            if (Vector2.Angle(aim, (Vector2)z.transform.position - p) < 80f)
+            Vector2 toZombie = (Vector2)z.HitBounds().center - p;
+            if (toZombie.magnitude < 0.6f || Vector2.Angle(aim, toZombie) < 80f)
             {
                 z.Hurt(1.6f, aim * 6.5f);
                 landed = true;
@@ -649,6 +306,8 @@ public class Player : MonoBehaviour
             Vector2 dir = Quaternion.Euler(0f, 0f, a) * aim;
             var b = new GameObject("bullet");
             b.transform.position = p + aim * 0.45f;
+            b.transform.rotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(dir.y, dir.x) * Mathf.Rad2Deg);
+            b.transform.localScale = new Vector3(2.5f, 1f, 1f);
             var s = b.AddComponent<SpriteRenderer>();
             s.sprite = Sprites.Get("dot");
             s.sortingOrder = 2100;
@@ -686,11 +345,8 @@ public class Player : MonoBehaviour
         Sfx.PlayBoom();
         Game.I.Shake(0.32f);
         Flash(at, 5.4f, new Color(1f, 0.6f, 0.1f, 0.85f), 0.25f);
-        foreach (var c in Physics2D.OverlapCircleAll(at, 2.7f))
-        {
-            var z = c.GetComponent<Zombie>();
-            if (z != null) z.Hurt(8.5f, ((Vector2)z.transform.position - at).normalized * 8.5f);
-        }
+        foreach (Zombie z in Zombie.InCircle(at, 2.7f))
+            z.Hurt(8.5f, ((Vector2)z.transform.position - at).normalized * 8.5f);
         if (Vector2.Distance(at, transform.position) < 1.8f) { invUntil = 0f; Hurt(25f); }
     }
 

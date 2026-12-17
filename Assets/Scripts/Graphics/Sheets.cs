@@ -10,12 +10,6 @@ public class AnimSet
     public bool tiltOnDead;
 }
 
-/// <summary>
-/// 3-tier sprite loader:
-/// 1) Craftpix Raider / Urban Zombie horizontal strips under StreamingAssets/Packs/.
-/// 2) Bundled sheets (StreamingAssets/Sheets/player.jpg, zombies.jpg) with exterior BFS flood-fill alpha removal.
-/// 3) Pre-sliced PNGs under Resources/Sprites/ (if StreamingAssets sheets are unavailable).
-/// </summary>
 public static class Sheets
 {
     public const float SheetPPU = 68f;
@@ -35,7 +29,6 @@ public static class Sheets
         public int H => maxy - miny + 1;
     }
 
-    /// <summary>Return the player AnimSet matching the current weapon (supports Craftpix Raider_1..3).</summary>
     public static AnimSet PlayerForWeapon(int w)
     {
         if (PlSets == null || PlSets.Length == 0) return null;
@@ -58,7 +51,6 @@ public static class Sheets
         Debug.Log($"Sheets loaded: player={(PlSets != null ? PlSets.Length : 0)} (craftpix={UsingCraftpixRaider}), zombies={(ZSets != null ? ZSets.Length : 0)} (craftpix={UsingCraftpixZombie})");
     }
 
-    /// <summary>Export all 40 player frames and 40 zombie frames as clean transparent PNGs under Resources/Sprites.</summary>
     public static int ExportCleanPngs(string resourcesSpritesRoot)
     {
         int total = 0;
@@ -86,7 +78,6 @@ public static class Sheets
         return total;
     }
 
-    // ==================== Tier 1: Craftpix horizontal strip loader ====================
     static AnimSet[] LoadCraftpixGroup(string relFolder)
     {
         string root = Path.Combine(Application.streamingAssetsPath, relFolder);
@@ -188,7 +179,6 @@ public static class Sheets
         return res;
     }
 
-    // ==================== Tier 2: Bundled sprite sheets with BFS alpha ====================
     struct FramePixels { public int w, h; public Color32[] pix; }
 
     static AnimSet[] BuildPlayerFromSheet()
@@ -228,7 +218,6 @@ public static class Sheets
         return BuildZombieSetsFromGrid(sp);
     }
 
-    /// <summary>Map each zombie row strictly to frames belonging to that same character (avoids AI sheet crossovers).</summary>
     static AnimSet[] BuildZombieSetsFromGrid(Sprite[,] sp)
     {
         var sets = new List<AnimSet>(5);
@@ -242,35 +231,35 @@ public static class Sheets
 
             switch (r)
             {
-                case 0: // Suit boy (sp[2,7] in zombies.jpg is the matching suit boy dead pose)
+                case 0:
                     atk = run;
                     hurt = new[] { sp[0, 0] };
                     fall = new[] { sp[0, 6] ?? sp[0, 0] };
                     dead = new[] { sp[2, 7] ?? sp[0, 6] ?? sp[0, 0] };
                     tilt = sp[2, 7] == null;
                     break;
-                case 1: // Black-haired girl
+                case 1:
                     atk = run;
                     hurt = new[] { sp[1, 0] };
                     fall = new[] { sp[1, 0] };
                     dead = new[] { sp[1, 0] };
                     tilt = true;
                     break;
-                case 2: // Red-hoodie boy
+                case 2:
                     atk = new[] { sp[2, 4] ?? run[0] };
                     hurt = new[] { sp[2, 5] ?? sp[2, 0] };
                     fall = new[] { sp[2, 6] ?? sp[2, 0] };
                     dead = fall;
                     tilt = true;
                     break;
-                case 3: // Green-cardigan girl
+                case 3:
                     atk = run;
                     hurt = new[] { sp[3, 5] ?? sp[3, 0] };
                     fall = new[] { sp[3, 6] ?? sp[3, 0] };
                     dead = fall;
                     tilt = true;
                     break;
-                default: // Row 4: Denim-jacket boy
+                default:
                     atk = run;
                     hurt = new[] { sp[4, 5] ?? sp[4, 0] };
                     fall = new[] { sp[4, 6] ?? sp[4, 0] };
@@ -300,7 +289,6 @@ public static class Sheets
     {
         if (!LoadSheet("player.jpg", out var w, out var h, out var pix, out var fg)) return null;
 
-        // Pass 1 (zero dilation): locate character rows and erase isolated header text above heads
         var rawComps = Label(fg, w, h, 0);
         var rawBodies = rawComps.FindAll(c => c.H >= 40 && c.px.Count >= 650);
         var rc = ClusterRows(rawBodies, 5);
@@ -320,7 +308,7 @@ public static class Sheets
             if (c.H <= 22 && c.px.Count < 450 && c.cy > rowCy[bestR] + 24f)
                 foreach (int p in c.px) fg[p] = false;
         }
-        // Trim any tiny remaining header stroke at the top of each row col 0 ("/ V" touching hair tip in row 3)
+
         for (int y = h - 1; y >= 0; y--)
         {
             int strip = Mathf.FloorToInt((h - 1 - y) / (h / 5f));
@@ -330,7 +318,6 @@ public static class Sheets
                 for (int x = 0; x < 230 && x < w; x++) fg[y * w + x] = false;
         }
 
-        // Pass 2 (dilate = 1): re-label cleaned foreground and pack into 5x8 cells
         var comps = Label(fg, w, h, 1);
         var keep = comps.FindAll(c => !(c.px.Count < 450 && c.H <= 20));
         var cells = new List<Comp>[5, 8];
@@ -379,7 +366,6 @@ public static class Sheets
     {
         if (!LoadSheet("zombies.jpg", out var w, out var h, out var pix, out var fg)) return null;
 
-        // 1D vertical projection (skip left "1.".."5." labels) -> 5 character rows (top to bottom)
         var rowHas = new bool[h];
         for (int y = 0; y < h; y++)
         {
@@ -392,7 +378,6 @@ public static class Sheets
         yBands.Sort((a, b) => b.hi.CompareTo(a.hi));
         if (yBands.Count > 5) yBands = yBands.GetRange(0, 5);
 
-        // 1D horizontal projection within the 5 character rows -> 8 pose columns (left to right)
         var colHas = new bool[w];
         for (int x = 40; x < w; x++)
         {
@@ -470,7 +455,6 @@ public static class Sheets
         var px = tex.GetPixels32();
         pix = px;
 
-        // Sample 4 corners for the beige backdrop color
         float br = 0, bg = 0, bb = 0; int n = 0;
         int[] xs = { 0, w - 6 }, ys = { 0, h - 6 };
         foreach (int y0 in ys) foreach (int x0 in xs)
@@ -494,7 +478,6 @@ public static class Sheets
         for (int x = 0; x < w; x++) { TrySeed(x); TrySeed((h - 1) * w + x); }
         for (int y = 0; y < h; y++) { TrySeed(y * w); TrySeed(y * w + (w - 1)); }
 
-        // 4-neighbor BFS: remove exterior background while preserving light pixels inside dark outlines
         while (q.Count > 0)
         {
             int p = q.Dequeue(); int x = p % w, y = p / w;
@@ -504,7 +487,6 @@ public static class Sheets
             if (y < h - 1) TrySeed(p + w);
         }
 
-        // 1-pixel exterior edge despill on bright anti-aliased fringe
         var despill = new bool[w * h];
         for (int y = 0; y < h; y++)
             for (int x = 0; x < w; x++)
@@ -597,7 +579,6 @@ public static class Sheets
 
     static void ClearLegGap(Color32[] arr, int bw, int bh)
     {
-        // Clear enclosed beige backdrop pocket trapped between legs and ground shadow
         if (bh < 45) return;
         int maxY = Mathf.FloorToInt(bh * 0.42f);
         for (int y = 0; y < maxY; y++)
@@ -630,7 +611,6 @@ public static class Sheets
         return true;
     }
 
-    // ==================== Tier 3: Resources/Sprites PNG fallback ====================
     static AnimSet[] LoadPlayerFromResources()
     {
         Sprite[] LoadRow(string prefix)
